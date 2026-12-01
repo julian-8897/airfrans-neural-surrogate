@@ -146,7 +146,15 @@ def test_drag_diagnostic_attributes_perturbations_via_the_production_stencil(
     mesh_files,
 ):
     diagnostic = pytest.importorskip("airfoil_surrogate.eval.drag_diagnostic")
-    mesh = original.load_original_mesh(*mesh_files[:2])
+    _, _, triangles, patch, *_ = mesh_files
+    pairs = triangles.cell_connectivity.reshape(-1, 6)
+    connectivity = np.column_stack((np.full(len(pairs), 4), pairs[:, [0, 1, 2, 5]]))
+    grid = pv.UnstructuredGrid(
+        connectivity.ravel(), [pv.CellType.QUAD] * len(pairs), triangles.points
+    )
+    for key, field in triangles.point_data.items():
+        grid.point_data[key] = field
+    mesh = original.match_original_mesh(grid, patch)
     sim = diagnostic.OriginalForceSimulation(mesh, inlet_velocity=2.0, aoa=0.2)
     rings = diagnostic.wall_rings(mesh.internal, mesh.wall_nodes)
     adjacent = {

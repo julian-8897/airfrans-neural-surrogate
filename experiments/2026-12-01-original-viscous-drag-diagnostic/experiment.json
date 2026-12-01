@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "2026-12-01-original-viscous-drag-diagnostic",
   "title": "Mechanistic diagnosis of original-mesh viscous drag",
-  "status": "registered",
+  "status": "complete",
   "created": "2026-12-01T13:25:27+00:00",
   "question": "Where does the frozen Transolver viscous-drag bias enter, and what training ablations best distinguish its possible causes?",
   "hypothesis": "The bias is already present on seen training shapes and enters through the wall-adjacent velocity stencil.",
@@ -12,5 +12,9 @@
   "linear": [],
   "parent": "2026-11-20-original-mesh-transfer",
   "tags": [],
-  "verdict": null
+  "verdict": {
+    "status": "complete",
+    "text": "Frozen seed-0 checkpoint overpredicted no-slip viscous drag on all 20 stratified training and 80 validation cases, with mean bias +0.06973 and +0.06870. Restoring wall and first-ring velocities exactly recovered reference viscous drag and wall shear on every case. Early layers showed strong overlap between ring 1 and the outer near-wall band, with rings 1 and 2 strongly overlapping throughout. These observations locate the force error and motivate separately testing wall-distance encoding and first-ring tangential supervision. Verified Slurm job 951085 used 505 A100-seconds and 1010 CPU-core-seconds. Phase 2 awaits approval.",
+    "date": "2026-12-01T13:40:09+00:00"
+  }
 }

@@ -244,3 +244,32 @@ def write_drag_summary(root: Path) -> None:
         ]
     with (root / "metrics.json").open("x") as stream:
         stream.write(json.dumps(metrics, indent=2, allow_nan=False) + "\n")
+
+
+def verify_drag_summary(root: Path, partitions: dict[str, list[dict]]) -> dict:
+    """Recompute all tables, allowing only floating-point platform round-off."""
+    expected = json.loads((root / "summary.json").read_text())
+    summary = summarise_drag(partitions)
+
+    def compare(actual, saved):
+        if (
+            isinstance(actual, dict)
+            and isinstance(saved, dict)
+            and actual.keys() == saved.keys()
+        ):
+            for key in actual:
+                compare(actual[key], saved[key])
+        elif (
+            isinstance(actual, list)
+            and isinstance(saved, list)
+            and len(actual) == len(saved)
+        ):
+            for value, reference in zip(actual, saved, strict=True):
+                compare(value, reference)
+        elif isinstance(actual, float) and isinstance(saved, float):
+            np.testing.assert_allclose(actual, saved, rtol=1e-12, atol=1e-14)
+        elif type(actual) is not type(saved) or actual != saved:
+            raise ValueError("retained summary differs from the case records")
+
+    compare(summary, expected)
+    return expected
