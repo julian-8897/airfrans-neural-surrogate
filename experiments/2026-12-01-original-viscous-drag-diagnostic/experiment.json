@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "2026-12-01-original-viscous-drag-diagnostic",
+  "title": "Mechanistic diagnosis of original-mesh viscous drag",
+  "status": "registered",
+  "created": "2026-12-01T13:25:27+00:00",
+  "question": "Where does the frozen Transolver viscous-drag bias enter, and what training ablations best distinguish its possible causes?",
+  "hypothesis": "The bias is already present on seen training shapes and enters through the wall-adjacent velocity stencil.",
+  "protocol": "docs/methodology/original-drag-diagnostic.md and docs/decisions/2026-12-01-original-drag-diagnostic.md. Frozen epoch 390, 20 Re/AoA-stratified training and all 80 validation cases, with slice extraction on ten validation meshes only.",
+  "decision_rule": "Require exact coverage, frozen input and mesh digest verification, and reference recovery of viscous CD and wall shear after restoring wall-adjacent velocities. Interpret the train/validation gap, field profiles and observed slice overlap before proposing separate ablations.",
+  "budget": "Eureka2 up to 1800 allocated A100-seconds and 14400 allocated CPU-core-seconds including failed attempts and recovery; no CFD or retraining.",
+  "linear": [],
+  "parent": "2026-11-20-original-mesh-transfer",
+  "tags": [],
+  "verdict": null
+}

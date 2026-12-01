@@ -164,8 +164,9 @@ def test_drag_diagnostic_attributes_perturbations_via_the_production_stencil(
     prediction[(rings == 0) & top, 0] = 5.0
     prediction[(rings == 1) & top, 0] += 2.0
     prediction[rings >= 2, 0] += 100.0
-    norm = Normaliser(np.zeros(7), np.ones(7), np.zeros(4), np.ones(4))
-    result = diagnostic.diagnose_fields(sim, prediction, norm)
+    calculated_rings, nearest = diagnostic.ring_geometry(sim)
+    assert_array_equal(calculated_rings, rings)
+    result = diagnostic.diagnose_fields(sim, prediction, rings, nearest)
     drag = result["cd_viscous"]
     restored = prediction.copy()
     restored[rings <= 1, :2] = truth[rings <= 1, :2]
@@ -174,6 +175,10 @@ def test_drag_diagnostic_attributes_perturbations_via_the_production_stencil(
     assert abs(drag["no_slip_bias"]) > 1e-8
     assert abs(drag["no_slip_minus_raw"]) > 1e-8
     assert_allclose(restored_cd, drag["reference"], atol=1e-12, rtol=0)
+    for stage in ("rings_0_to_1", "rings_0_to_2", "rings_0_to_5"):
+        score = drag["counterfactuals"][stage]
+        assert_allclose(score["coefficients"][1][2], restored_cd, atol=1e-12, rtol=0)
+        assert_allclose(score["wall_shear_rmse"], 0, atol=1e-12, rtol=0)
     assert_allclose(
         drag["signed_contribution"]["ring_1"],
         drag["no_slip"] - restored_cd,
@@ -192,8 +197,81 @@ def test_drag_diagnostic_attributes_perturbations_via_the_production_stencil(
     )
     assert sum(band["count"] for band in result["rings"].values()) == len(rings)
     assert sum(band["count"] for band in result["y_plus_profile"]) == (
-        ((rings > 0) & (rings <= 5)).sum() - result["profile_excluded_near_wall_nodes"]
+        ((rings > 0) & (sim.features.x[:, 4] < 0.01)).sum()
+        - result["profile_excluded_near_wall_nodes"]
     )
+
+
+def test_native_quad_rings_include_diagonal_vertices():
+    diagnostic = pytest.importorskip("airfoil_surrogate.eval.drag_diagnostic")
+    points = np.array([(i, j, 0.0) for i in range(4) for j in range(2)])
+    quads = [[4, 2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1] for i in range(3)]
+    grid = pv.UnstructuredGrid(np.ravel(quads), [pv.CellType.QUAD] * 3, points)
+    assert_array_equal(
+        diagnostic.wall_rings(grid, np.array([0])), [0, 1, 1, 1, 2, 2, 3, 3]
+    )
+
+
+def test_drag_diagnostic_stratifies_reynolds_and_angle_independently():
+    diagnostic = pytest.importorskip("airfoil_surrogate.eval.drag_diagnostic")
+    rows = [
+        {"id": f"airFoil2D_SST_{speed}_{angle}_1_4_12"}
+        for speed in range(20, 25)
+        for angle in range(8)
+    ]
+    selected = diagnostic.stratified_cases(rows[::-1], 4)
+    assert [row["id"] for row in selected] == [
+        f"airFoil2D_SST_{speed}_{angle}_1_4_12"
+        for speed in range(20, 25)
+        for angle in (0, 2, 4, 6)
+    ]
+
+
+def test_slice_capture_matches_weights_and_preserves_forward(mesh_files):
+    diagnostic = pytest.importorskip("airfoil_surrogate.eval.drag_diagnostic")
+    attention = pytest.importorskip("airfoil_surrogate.eval.drag_attention")
+    evaluation = pytest.importorskip("airfoil_surrogate.eval.original")
+    mesh = original.load_original_mesh(*mesh_files[:2])
+    sim = diagnostic.OriginalForceSimulation(mesh, inlet_velocity=2.0, aoa=0.0)
+    rings, nearest = diagnostic.ring_geometry(sim)
+    cfg = TransolverConfig(n_hidden=8, n_layers=2, n_head=2, slice_num=4, ref=2)
+    torch.manual_seed(0)
+    model = Transolver(cfg).eval()
+    norm = Normaliser(np.zeros(7), np.ones(7), np.zeros(4), np.ones(4))
+    device = torch.device("cpu")
+    captured = []
+    hooks = [
+        block.attn.in_project_slice.register_forward_hook(
+            lambda _, _args, logits: captured.append(logits.detach().clone())
+        )
+        for block in model.blocks
+    ]
+    expected = evaluation.predict_native_fields(model, sim.features, norm, device)
+    for hook in hooks:
+        hook.remove()
+    found, inputs, layers = attention.predict_with_diagnostics(
+        model, sim.features, norm, device, rings, nearest, attention=True
+    )
+    assert_array_equal(found, expected)
+    assert len(layers) == 2
+    assert inputs["ring_1"]["sdf_equal_to_wall"] == 0
+    assert inputs["wall"]["cdist_delta_rms_quantiles"] == [0.0] * 3
+    assert inputs["ring_1"]["normal_delta_l2_quantiles"][1] == pytest.approx(1.0)
+    for block, layer, logits in zip(model.blocks, layers, captured, strict=True):
+        weights = torch.softmax(logits / block.attn.temperature.detach(), dim=-1)
+        for group in ("wall", "ring_1", "ring_2"):
+            mask = attention.attention_groups(rings, sim.features.x[:, 4])[group]
+            assert_allclose(
+                layer["centroids"][group],
+                weights[0, :, mask, :].mean(1),
+                rtol=0,
+                atol=1e-7,
+            )
+        pair = layer["pairs"]["ring_1__ring_2"]
+        assert len(pair["cosine"]) == cfg.n_head
+        assert all(0 <= item <= 1 for item in pair["cosine"])
+        assert all(0 <= item <= np.log(2) for item in pair["js_nats"])
+        assert len(block.attn.in_project_slice._forward_hooks) == 0
 
 
 @pytest.fixture

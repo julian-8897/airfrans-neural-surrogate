@@ -19,6 +19,7 @@ Each **[agree]** item in [PLAN.md](../../PLAN.md) is settled here, with the user
 | Cumulative CPU cap for matched transfer | Compute budget | revised from 600 to 675 CPU-core-hours | [2026-11-23](2026-11-23-matched-cpu-cap.md) |
 | Matched timeout recovery and cumulative cap | Compute budget | approved 45-minute retries and 710 CPU-core-hours | [2026-11-23](2026-11-23-matched-timeout-recovery.md) |
 | Final UIUC timeout recovery | Compute budget | approved one 50-minute retry and 725 cumulative CPU-core-hours | [2026-11-24](2026-11-24-final-uiuc-recovery.md) |
+| Original-mesh viscous-drag diagnostic | Evaluation harness and Compute budget | approved development-only diagnosis, up to 0.5 A100-hours and 4 CPU-core-hours | [2026-12-01](2026-12-01-original-drag-diagnostic.md) |
 
 ## Template
 
