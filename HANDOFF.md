@@ -1,4 +1,14 @@
-# Last session (2026-11-25)
+# Last session (2026-12-01)
+
+The portfolio follow-up is the original-mesh viscous drag failure. The prior Antigravity session proposed a development-only diagnostic and stopped before implementation. The [diagnostic command](src/airfoil_surrogate/eval/drag_diagnostic.py) and [proposed protocol](docs/methodology/original-drag-diagnostic.md) are now prepared. The command uses the frozen checkpoint and verifies its training and validation stages. It measures signed viscous drag contributions with the production force routine, raw and no-slip bias, velocity error by mesh band, distance feature resolution and reference-scaled near-wall profiles.
+
+A local CLI smoke run on the released training probe with a synthetic checkpoint and synthetic split manifests exercised two complete CPU forwards on the original mesh. It checked that the signed contributions closed, that only ring 1 contributed on this fixture, and that a changed validation stage and an existing output directory were rejected. The scratch outputs are in `airfrans-drag-smoke-nr4djje2` in the local temporary directory. This was a software check. The epoch-390 checkpoint has yet to be diagnosed.
+
+On `e2147d2` with the diagnostic changes applied, `uv run --locked --no-sync pytest -q` passed all 81 tests. Ruff lint and format checks, `bash -n configs/original-a100-drag-diagnostic.sbatch` and `exp validate` also passed. The new regression checks that the production force stencil responds to adjacent-cell velocity errors and that restoring those velocities removes the attributed bias.
+
+No jobs are in flight. Approval is pending for the diagnostic protocol and one Eureka2 job capped at 15 minutes, 0.25 A100-hours and 0.5 CPU-core-hours. Once approved, record the decision, register the experiment with `exp`, and submit [the batch entry point](configs/original-a100-drag-diagnostic.sbatch) using the retained original-mesh artefacts. Keep the official test and matched-transfer cohorts out of development. Choose any ablation and its budget after examining the validation results.
+
+## Matched unseen-geometry study closeout (2026-11-25)
 
 The matched unseen-geometry study is complete. The frozen original-mesh Transolver (seed 0, epoch 390 and its training-only normaliser) ran once on each of 30 non-NACA UIUC airfoils and 30 unseen NACA controls, split equally between four- and five-digit families. OpenFOAM supplied the reference fields and integrated forces at Re = 4 × 10⁶ and AoA = +4°. The ranked cohort was sealed before inference. No model training or selection used these cases.
 

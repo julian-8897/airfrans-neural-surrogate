@@ -142,6 +142,60 @@ def test_original_force_adapter_on_known_fields(mesh_files):
     assert_array_equal(forces.force_coefficients(sim, reference=True), reference)
 
 
+def test_drag_diagnostic_attributes_perturbations_via_the_production_stencil(
+    mesh_files,
+):
+    diagnostic = pytest.importorskip("airfoil_surrogate.eval.drag_diagnostic")
+    mesh = original.load_original_mesh(*mesh_files[:2])
+    sim = diagnostic.OriginalForceSimulation(mesh, inlet_velocity=2.0, aoa=0.2)
+    rings = diagnostic.wall_rings(mesh.internal, mesh.wall_nodes)
+    adjacent = {
+        point
+        for wall in mesh.wall_nodes
+        for cell in mesh.internal.point_cell_ids(wall)
+        for point in mesh.internal.get_cell(cell).point_ids
+    }
+    assert set(np.flatnonzero(rings == 1)) == adjacent - set(mesh.wall_nodes)
+    assert np.any(rings >= 2)
+
+    truth = sim.features.y
+    prediction = truth.copy()
+    top = sim.position[:, 1] >= sim.position[rings == 0, 1].max()
+    prediction[(rings == 0) & top, 0] = 5.0
+    prediction[(rings == 1) & top, 0] += 2.0
+    prediction[rings >= 2, 0] += 100.0
+    norm = Normaliser(np.zeros(7), np.ones(7), np.zeros(4), np.ones(4))
+    result = diagnostic.diagnose_fields(sim, prediction, norm)
+    drag = result["cd_viscous"]
+    restored = prediction.copy()
+    restored[rings <= 1, :2] = truth[rings <= 1, :2]
+    sim.set_fields(restored)
+    restored_cd = diagnostic.force_coefficients(sim)[1, 2]
+    assert abs(drag["no_slip_bias"]) > 1e-8
+    assert abs(drag["no_slip_minus_raw"]) > 1e-8
+    assert_allclose(restored_cd, drag["reference"], atol=1e-12, rtol=0)
+    assert_allclose(
+        drag["signed_contribution"]["ring_1"],
+        drag["no_slip"] - restored_cd,
+        atol=1e-12,
+        rtol=0,
+    )
+    assert_allclose(
+        [
+            value
+            for group, value in drag["signed_contribution"].items()
+            if group != "ring_1"
+        ],
+        0,
+        atol=1e-12,
+        rtol=0,
+    )
+    assert sum(band["count"] for band in result["rings"].values()) == len(rings)
+    assert sum(band["count"] for band in result["y_plus_profile"]) == (
+        ((rings > 0) & (rings <= 5)).sum() - result["profile_excluded_near_wall_nodes"]
+    )
+
+
 @pytest.fixture
 def training_stage(mesh_files, tmp_path):
     ids = ["airFoil2D_SST_32_-4_1_4_12", "airFoil2D_SST_54_3_2_3_1_14"]
