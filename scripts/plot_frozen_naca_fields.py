@@ -192,8 +192,8 @@ def pressure_figure(mesh, xy, branches, truth, prediction, inlet, forces, title,
     for ax in axes[:2]:
         ax.set_ylim(limits[:, 0].max(), limits[:, 1].min())
     gap = axes[2]
-    ref_sides = pressure_profiles(mesh, truth, inlet)
-    pred_sides = pressure_profiles(mesh, prediction, inlet)
+    ref_sides = pressure_profiles(mesh, truth[mesh.wall_nodes], inlet)
+    pred_sides = pressure_profiles(mesh, prediction[mesh.wall_nodes], inlet)
     gap.axhline(0, color="#657383", lw=0.8)
     pair(gap, CP_STATIONS, ref_sides[1] - ref_sides[0], pred_sides[1] - pred_sides[0])
     gap.set(
