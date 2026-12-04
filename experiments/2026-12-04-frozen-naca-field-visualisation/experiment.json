@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "2026-12-04-frozen-naca-field-visualisation",
+  "title": "frozen naca field visualisation",
+  "status": "registered",
+  "created": "2026-12-04T17:25:07+00:00",
+  "question": "How do the saved frozen Transolver fields reproduce the outer flow, surface loading and first-ring wall gradients of illustrative official NACA test cases?",
+  "hypothesis": "The outer fields and pressure loading can agree while the first-ring velocity yields excessive viscous drag.",
+  "protocol": "Use the closed official epoch-390 evaluation. For each target incidence -4, 4 and 13 degrees, choose the nearest angle among cases within 0.2 million of Re 4 million, breaking ties by Reynolds distance then case ID. Verify saved mesh and prediction hashes and reproduce archived forces. Compare signed field errors, surface pressure and reference-scaled wall profiles using the native mesh. Reuse the documented ring 0\u20131 force counterfactual with no-slip and predicted pressure retained. Visual illustration only.",
+  "decision_rule": "Show each selected case and report its archived and recomputed force components, the ring repair and any case-specific discrepancies.",
+  "budget": "Local CPU visualisation under 30 minutes, three case copies, zero Slurm or GPU compute.",
+  "linear": [],
+  "parent": "2026-11-20-original-mesh-transfer",
+  "tags": [],
+  "verdict": null
+}
