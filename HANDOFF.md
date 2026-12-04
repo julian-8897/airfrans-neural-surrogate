@@ -1,5 +1,40 @@
 # Last session (2026-12-04)
 
+The frozen epoch-390 NACA visualisation is complete on the dedicated task branch
+from `1c35efc`. The [local gallery](outputs/2026-12-04-frozen-naca-field-visualisation/20261204T173302Z-07e0/index.html)
+has six figures per case in PNG and PDF. The three official test cases were
+selected by incidence alone within 0.2 million of Re = 4 million. Their native
+meshes and dimensional predictions were copied read-only into the ignored
+`outputs/frozen-naca-inputs/` bundle. The bundle's `selection.json` retains the
+archived case rows, run IDs and file hashes. The mesh and evaluation folders
+retain their original `<run-id>/test/` path structure.
+
+The final local exp run `20261204T173302Z-07e0` used plotting revision
+`50fba81` and verified mesh and prediction hashes and archived force
+coefficients. It supersedes `20261204T173139Z-cf5b`, whose pressure-gap panel
+indexed the volume array in wall-patch order. The corrected plot pairs both
+surfaces at the existing reproduction stations. In all three cases no-slip
+viscous drag was 10–15 times the CFD value. Restoring the wall and first-ring
+velocity recovered CFD viscous drag and wall shear while retaining the
+predicted pressure. The highest-incidence case underpredicted lift by 0.081.
+There is no visualisation work in flight. No Slurm or GPU jobs ran for this
+task.
+
+Rebuild locally with the checked-out bundle and a fresh output directory.
+
+```bash
+uv sync --locked --extra forces
+uv run --locked --no-sync python scripts/plot_frozen_naca_fields.py \
+  outputs/frozen-naca-inputs --out outputs/frozen-naca-fields-rebuild
+```
+
+The script accepts `--pressure p` for dimensional kinematic-pressure contours.
+Ruff lint and format, `exp validate` and the generated gallery link checks
+passed. `uv run --locked --no-sync pytest -q -rs` passed 83 tests with six
+skipped because the remeshed dataset was absent.
+
+## Phase 2 campaign snapshot at the visualisation branch point (2026-12-04)
+
 The user approved both opt-in drag ablations and the automatic single held-out evaluation if an arm qualifies. [Accepted decision](docs/decisions/2026-12-01-viscous-drag-phase-2.md) at `ae5c444`. The training and qualification implementation is committed at `cd9fadc`. Qualification job `961084`, exp run `20261204T102313Z-6a74`, is queued for a full A100 on Eureka2. Its archive is `checkout-cd9fadc` under the original study scratch root. No Phase 2 training or held-out evaluation has started.
 
 The [campaign protocol](docs/methodology/drag-ablation-campaign.md) covers the checked training reservations, fixed epoch-390 exports, validation qualification and independent held-out verification. The local controller records scheduler receipts and accounting under `outputs/2026-12-04-original-viscous-drag-ablations/control/`, with progress in the sibling `controller.log`. Keep the held-out job dependent on successful validation selection.

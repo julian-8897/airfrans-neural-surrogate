@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "2026-12-04-frozen-naca-field-visualisation",
   "title": "frozen naca field visualisation",
-  "status": "running",
+  "status": "complete",
   "created": "2026-12-04T17:25:07+00:00",
   "question": "How do the saved frozen Transolver fields reproduce the outer flow, surface loading and first-ring wall gradients of illustrative official NACA test cases?",
   "hypothesis": "The outer fields and pressure loading can agree while the first-ring velocity yields excessive viscous drag.",
@@ -12,5 +12,9 @@
   "linear": [],
   "parent": "2026-11-20-original-mesh-transfer",
   "tags": [],
-  "verdict": null
+  "verdict": {
+    "status": "complete",
+    "text": "Final gallery and case-level evidence in 20261204T173302Z-07e0. All three source mesh pairs and dimensional prediction files matched their archived hashes, and the recomputed reference, raw and no-slip coefficients matched the official evaluation. No-slip viscous drag was 10.33, 10.50 and 14.68 times CFD. Restoring wall and ring-1 velocity recovered the CFD viscous drag and wall shear in every case while retaining the Transolver pressure contribution. At +11.84 degrees, total CL was 1.140 versus 1.221 from CFD. These are three illustrative official cases selected by operating conditions. Zero Slurm or GPU compute.",
+    "date": "2026-12-04T17:34:01+00:00"
+  }
 }
