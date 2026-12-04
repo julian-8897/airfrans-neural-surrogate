@@ -1,7 +1,8 @@
 # Phase 2 viscous-drag ablations
 
-- Status: **proposed, awaiting approval**
-- Scope: validation-only comparison on the original-mesh full task
+- Date approved: 2026-12-04
+- Status: **accepted** (Option A: 2 decoupled arms + automatic single-shot Phase 3 held-out evaluation if an arm qualifies)
+- Scope: validation comparison of two decoupled arms on the original-mesh full task, followed automatically by one frozen held-out evaluation on the 200 official test cases and 60 sealed matched UIUC/NACA cases if at least one arm qualifies on validation
 
 ## Rationale
 
@@ -38,7 +39,16 @@ The proposed objective edit in `train_original.train_original` is:
 + objective.backward()
 ```
 
-Implement the arms as separate opt-in treatments. Use the freeze's seed 0, the same training and validation stage digests, 32,000 sampled nodes, Adam and the same 398-epoch OneCycle schedule. Export the epoch-390 checkpoint for each arm, matching the frozen comparison epoch. Retain the old checkpoint-selection code for the ordinary training path. Compare the three fixed checkpoints using no-slip full-mesh inference on the same 80 validation cases. Keep the official test and sealed matched meshes out of this decision.
+Implement the arms as separate opt-in treatments. Use the freeze's seed 0, the same training and validation stage digests, 32,000 sampled nodes, Adam and the same 398-epoch OneCycle schedule. Export the epoch-390 checkpoint for each arm, matching the frozen comparison epoch. Retain the old checkpoint-selection code for the ordinary training path. Compare the three fixed checkpoints using no-slip full-mesh inference on the same 80 validation cases. Keep the official test and sealed matched meshes completely excluded from training, tuning and arm selection.
+
+## Automatic Phase 3 gate (held-out evaluation)
+
+If at least one arm meets all validation qualification criteria above, automatically freeze the winning checkpoint and normaliser by SHA-256 and run **one** full-mesh held-out evaluation on:
+
+1. the 200 official full-task test meshes (reusing the existing staged test partition and frozen baselines on Eureka2 scratch), and
+2. the 60 sealed matched-geometry meshes (30 UIUC + 30 unseen NACA controls, reusing the existing sealed CFD references from `2026-11-23-airfrans-frozen-geometry-transfer`; zero new OpenFOAM runs).
+
+Run independent digest and metric verification on both held-out evaluations and report the before/after comparison against the frozen baseline. If neither arm qualifies on validation, stop after the 80-case validation report without opening or scoring the test or matched meshes.
 
 ## Selection
 
@@ -48,4 +58,4 @@ The frozen validation baseline has viscous CD MAE 0.06870, mean componentwise wa
 
 ## Budget
 
-The [original run](../../experiments/2026-11-20-original-mesh-transfer/runs/20261121T000542Z-7845/run.json) used 51,571 A100-seconds for 398 epochs. Two comparable runs would take about 28.7 A100-hours before any overhead from the treatments. Propose a new 33 A100-hour cap covering two 16-hour training allocations and up to one hour of qualification and validation. Measure the auxiliary path's step time during qualification. Reconcile allocations before launch or recovery and return for approval if that cap is insufficient. Phase 2 training has not started.
+The [original run](../../experiments/2026-11-20-original-mesh-transfer/runs/20261121T000542Z-7845/run.json) used 51,571 A100-seconds for 398 epochs. Two comparable runs would take about 28.7 A100-hours before any overhead from the treatments. Approved budget ceiling: **33.5 A100-hours total** (33 A100-hours for Phase 2 covering two 16-hour training allocations and up to one hour of qualification and validation, plus up to 0.5 A100-hours and 4 CPU-core-hours for the single frozen Phase 3 held-out evaluation and verification; zero new OpenFOAM runs). Measure the auxiliary path's step time during qualification. Reconcile allocations from `sacct` before launch or recovery and stop for approval if this ceiling would be exceeded.
