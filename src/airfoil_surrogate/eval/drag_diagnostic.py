@@ -11,7 +11,6 @@ from pathlib import Path
 import numpy as np
 import pyvista as pv
 import torch
-from scipy.spatial import cKDTree
 
 from airfoil_surrogate.data.original import load_original_mesh
 from airfoil_surrogate.data.stage_original import PIN
@@ -19,6 +18,8 @@ from airfoil_surrogate.data.staged_original import (
     read_complete_partition,
     verified_mesh_paths,
 )
+from airfoil_surrogate.data.wall_layers import nearest_wall_nodes
+from airfoil_surrogate.data.wall_layers import wall_rings as wall_rings
 from airfoil_surrogate.eval.drag_attention import predict_with_diagnostics
 from airfoil_surrogate.eval.drag_profiles import (
     CHORD_EDGES,
@@ -42,24 +43,10 @@ CHECKPOINT_EPOCH = 390
 FORCE_STAGES = ("raw", "no_slip", "rings_0_to_1", "rings_0_to_2", "rings_0_to_5")
 
 
-def wall_rings(grid: pv.UnstructuredGrid, wall: np.ndarray) -> np.ndarray:
-    """Count shared-cell hops from the wall, capped at six."""
-    vertices = grid.cell_connectivity
-    offsets = grid.cell_offsets
-    sizes = np.diff(offsets)
-    rings = np.full(grid.n_points, 6, dtype=np.uint8)
-    rings[wall] = 0
-    for ring in range(1, 6):
-        touches_previous = np.minimum.reduceat(rings[vertices], offsets[:-1]) < ring
-        reached = vertices[np.repeat(touches_previous, sizes)]
-        rings[reached] = np.minimum(rings[reached], ring)
-    return rings
-
-
 def ring_geometry(sim: OriginalForceSimulation) -> tuple[np.ndarray, np.ndarray]:
     wall = np.flatnonzero(sim.surface)
-    _, nearest = cKDTree(sim.position[wall]).query(sim.position)
-    return wall_rings(sim.internal, wall), wall[nearest]
+    nearest = nearest_wall_nodes(sim.position, wall, np.arange(len(sim.position)))
+    return wall_rings(sim.internal, wall), nearest
 
 
 def _force_attribution(

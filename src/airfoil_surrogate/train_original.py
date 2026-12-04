@@ -34,21 +34,39 @@ class OriginalTrainConfig:
 
 
 @dataclass(frozen=True)
+class RingSample:
+    indices: torch.Tensor
+    tangents: torch.Tensor
+
+
+@dataclass
+class OriginalSample(Case):
+    ring: RingSample
+
+
+@dataclass(frozen=True)
 class PackedCase:
     x: torch.Tensor
     pos: torch.Tensor
     y: torch.Tensor
     wall: np.ndarray
     off_wall: np.ndarray
+    ring_tangents: np.ndarray | None = None
 
     @classmethod
-    def pack(cls, features: NodeFeatures, norm: Normaliser) -> PackedCase:
+    def pack(
+        cls,
+        features: NodeFeatures,
+        norm: Normaliser,
+        ring_tangents: np.ndarray | None = None,
+    ) -> PackedCase:
         return cls(
             torch.as_tensor(norm.inputs(features.x), dtype=torch.float32),
             torch.as_tensor(features.pos, dtype=torch.float32),
             torch.as_tensor(norm.targets(features.y), dtype=torch.float32),
             np.flatnonzero(features.surf),
             np.flatnonzero(~features.surf),
+            ring_tangents,
         )
 
     def sample(
@@ -59,13 +77,55 @@ class PackedCase:
             (self.wall, rng.choice(self.off_wall, count_off_wall, replace=False))
         )
         mask = torch.arange(count, device=device) < len(self.wall)
-        return Case(
+        arguments = (
             index,
             self.x[selected][None].to(device),
             self.pos[selected][None].to(device),
             self.y[selected][None].to(device),
             mask,
         )
+        if self.ring_tangents is None:
+            return Case(*arguments)
+        tangents = self.ring_tangents[selected]
+        ring = np.flatnonzero(np.any(tangents, axis=1))
+        return OriginalSample(
+            *arguments,
+            RingSample(
+                torch.as_tensor(ring, device=device),
+                torch.as_tensor(tangents[ring], device=device),
+            ),
+        )
+
+
+def tangential_loss(
+    prediction: torch.Tensor, case: OriginalSample, scales: torch.Tensor
+) -> torch.Tensor:
+    if not case.ring.indices.numel():
+        return prediction.new_zeros(())
+    error = prediction[0, case.ring.indices, :2] - case.y[0, case.ring.indices, :2]
+    dimensional = error * scales[:2]
+    tangential = (dimensional * case.ring.tangents).sum(dim=-1)
+    return (tangential / scales[2]).square().mean()
+
+
+def original_step(model, case, opt, scheduler, ring_scales):
+    prediction = model(case.x, case.pos)
+    vol, surf = field_losses(prediction, case)
+    objective = vol.mean() + surf.mean()
+    aux = None
+    if isinstance(case, OriginalSample):
+        aux = tangential_loss(prediction, case, ring_scales)
+        objective = objective + 0.25 * aux
+    opt.zero_grad(set_to_none=True)
+    objective.backward()
+    opt.step()
+    scheduler.step()
+    return vol, surf, aux
+
+
+def velocity_scales(norm: Normaliser, device: torch.device) -> torch.Tensor:
+    scales = np.r_[norm.std_out[:2] + norm.eps, norm.std_out[0]]
+    return torch.as_tensor(scales, dtype=torch.float32, device=device)
 
 
 def _save_resume(state: dict, path: Path) -> None:
@@ -93,6 +153,7 @@ def train_original(
     normaliser_bytes: bytes,
     inputs: dict,
     resume: Path | None = None,
+    export_epoch: int | None = None,
 ) -> Path:
     """Train an attempt with a new output directory and optional prior state."""
     for case in (*training, *validation):
@@ -101,6 +162,16 @@ def train_original(
             or len(case.wall) + len(case.off_wall) < cfg.sample_nodes
         ):
             raise ValueError("each mesh must provide a wall and enough off-wall nodes")
+    if export_epoch is not None and not 1 <= export_epoch <= cfg.epochs:
+        raise ValueError("fixed export epoch must be inside the training schedule")
+    tangential = training[0].ring_tangents is not None
+    if any((case.ring_tangents is not None) != tangential for case in training):
+        raise ValueError("all training cases must use the same ring supervision")
+    ring_scales = (
+        velocity_scales(Normaliser.from_dict(json.loads(normaliser_bytes)), device)
+        if tangential
+        else None
+    )
 
     torch.manual_seed(cfg.seed)
     rng = np.random.default_rng(cfg.seed)
@@ -124,10 +195,13 @@ def train_original(
         if device.type == "cuda"
         else "cpu",
     }
+    if export_epoch is not None:
+        identity["export_epoch"] = export_epoch
 
     start = 0
     rows = []
     best = None
+    fixed = None
     if resume is not None:
         previous = torch.load(resume, map_location="cpu", weights_only=True)
         if previous["identity"] != identity:
@@ -135,6 +209,9 @@ def train_original(
                 "resume checkpoint is for different training inputs or settings"
             )
         start, rows, best = previous["next_epoch"], previous["rows"], previous["best"]
+        fixed = previous.get("fixed")
+        if export_epoch is not None and start >= export_epoch and fixed is None:
+            raise ValueError("resume is missing the fixed epoch weights")
         model.load_state_dict(previous["model"])
         opt.load_state_dict(previous["optimiser"])
         scheduler.load_state_dict(previous["scheduler"])
@@ -162,13 +239,17 @@ def train_original(
         t0 = time.perf_counter()
         vol_sum = torch.zeros(cfg.model.out_dim, device=device)
         surf_sum = torch.zeros_like(vol_sum)
+        if tangential:
+            ring_sum = torch.zeros((), device=device)
+            ring_count = empty_steps = 0
         for i in rng.permutation(len(training)):
             case = training[i].sample(int(i), cfg.sample_nodes, rng, device)
-            vol, surf = field_losses(model(case.x, case.pos), case)
-            opt.zero_grad(set_to_none=True)
-            (vol.mean() + surf.mean()).backward()
-            opt.step()
-            scheduler.step()
+            vol, surf, aux = original_step(model, case, opt, scheduler, ring_scales)
+            if aux is not None:
+                ring_sum += aux.detach()
+                count = case.ring.indices.numel()
+                ring_count += count
+                empty_steps += count == 0
             vol_sum += vol.detach()
             surf_sum += surf.detach()
 
@@ -182,6 +263,15 @@ def train_original(
             "train_vol": train_vol,
             "train_surf": train_surf,
         }
+        if tangential:
+            ring_mse = (ring_sum / len(training)).item()
+            if not np.isfinite(ring_mse):
+                raise RuntimeError(f"non-finite ring-1 loss at epoch {epoch + 1}")
+            row |= {
+                "train_ring_1_tangential_mse": ring_mse,
+                "sampled_ring_1_nodes": ring_count,
+                "empty_ring_1_steps": empty_steps,
+            }
         if (epoch + 1) % cfg.val_every == 0 or epoch + 1 == cfg.epochs:
             row |= evaluate(model, fixed_val)
             score = float(np.mean(row["val_vol"]) + np.mean(row["val_surf"]))
@@ -197,6 +287,11 @@ def train_original(
                         for name, value in model.state_dict().items()
                     },
                 }
+        if epoch + 1 == export_epoch:
+            fixed = {
+                key: value.detach().to("cpu", copy=True)
+                for key, value in model.state_dict().items()
+            }
         row["seconds"] = time.perf_counter() - t0
         rows.append(row)
         _save_resume(
@@ -213,7 +308,8 @@ def train_original(
                 ),
                 "rows": rows,
                 "best": best,
-            },
+            }
+            | ({"fixed": fixed} if export_epoch is not None else {}),
             out / "resume.pt",
         )
         print(json.dumps(row, allow_nan=False), flush=True)
@@ -221,6 +317,9 @@ def train_original(
     checkpoint = out / "model.pt"
     with checkpoint.open("xb") as stream:
         torch.save({"model": best["model"], "config": asdict(cfg.model)}, stream)
+    if export_epoch is not None:
+        with (out / "fixed-epoch.pt").open("xb") as stream:
+            torch.save({"model": fixed, "config": asdict(cfg.model)}, stream)
     with (out / "metrics.jsonl").open("x") as stream:
         for row in rows:
             stream.write(json.dumps(row, allow_nan=False) + "\n")

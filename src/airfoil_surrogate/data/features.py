@@ -78,6 +78,7 @@ class Normaliser:
     mean_out: np.ndarray
     std_out: np.ndarray
     eps: float = 1e-8
+    sdf_d0: float | None = None
 
     @classmethod
     def fit(cls, features: Iterable[NodeFeatures]) -> Normaliser:
@@ -95,6 +96,9 @@ class Normaliser:
         return cls(mean_in, std_in, mean_out, std_out)
 
     def inputs(self, x: np.ndarray) -> np.ndarray:
+        if self.sdf_d0 is not None:
+            x = x.copy()
+            x[..., 4] = np.arcsinh(x[..., 4] / self.sdf_d0)
         return (x - self.mean_in) / (self.std_in + self.eps)
 
     def targets(self, y: np.ndarray) -> np.ndarray:
@@ -109,6 +113,8 @@ class Normaliser:
             for k in ("mean_in", "std_in", "mean_out", "std_out")
         }
         data["eps"] = self.eps
+        if self.sdf_d0 is not None:
+            data["sdf_d0"] = self.sdf_d0
         data["input_names"], data["target_names"] = INPUT_NAMES, TARGET_NAMES
         return data
 
@@ -120,7 +126,10 @@ class Normaliser:
         arrays = {
             k: np.asarray(d[k]) for k in ("mean_in", "std_in", "mean_out", "std_out")
         }
-        return cls(**arrays, eps=d["eps"])
+        scale = d.get("sdf_d0")
+        if scale is not None and (not np.isfinite(scale) or scale <= 0):
+            raise ValueError("wall-distance scale must be positive and finite")
+        return cls(**arrays, eps=d["eps"], sdf_d0=scale)
 
     @classmethod
     def load(cls, path: Path) -> Normaliser:

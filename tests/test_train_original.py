@@ -29,8 +29,62 @@ def test_sample_keeps_every_wall_node_and_draws_unique_off_wall_nodes():
     torch.testing.assert_close(sample.y[0, :, 0], sample.pos[0, :, 0], rtol=0, atol=0)
 
 
+def test_distance_encoding_refits_only_column_four_and_roundtrips():
+    fit = pytest.importorskip("airfoil_surrogate.drag_ablation")
+    base = Normaliser(np.arange(7.0), np.full(7, 2.0), np.zeros(4), np.ones(4))
+    columns = [
+        (np.array([0.0, 1.0, 2.0]), np.array([False, True, False])),
+        (np.array([0.0, 3.0]), np.array([False, True])),
+    ]
+    encoded = fit.fit_distance_encoding(base, iter(columns))
+    assert encoded.sdf_d0 == 2
+    x = np.arange(35.0).reshape(-1, 7)
+    x[:, 4] = np.concatenate([sdf for sdf, _ in columns])
+    restored = Normaliser.from_dict(encoded.to_dict())
+    actual = restored.inputs(x)
+    other = [0, 1, 2, 3, 5, 6]
+    np.testing.assert_array_equal(actual[:, other], base.inputs(x)[:, other])
+    expected = np.arcsinh(x[:, 4] / 2)
+    np.testing.assert_allclose(
+        actual[:, 4], (expected - expected.mean()) / (expected.std() + base.eps)
+    )
+    assert "sdf_d0" not in base.to_dict()
+    np.testing.assert_array_equal(
+        restored.targets(np.ones(4)), base.targets(np.ones(4))
+    )
+
+
+def test_ring_loss_uses_the_same_native_sample_and_only_tangential_errors():
+    vertices = torch.arange(6, dtype=torch.float32)
+    tensors = (
+        vertices[:, None].expand(-1, 7),
+        vertices[:, None].expand(-1, 2),
+        torch.zeros(6, 4),
+        np.array([0]),
+        np.arange(1, 6),
+    )
+    tangents = np.zeros((6, 2), dtype=np.float32)
+    tangents[2] = [0.6, 0.8]
+    args = (0, 6, np.random.default_rng(12), torch.device("cpu"))
+    plain = runner.PackedCase(*tensors).sample(*args)
+    args = (0, 6, np.random.default_rng(12), torch.device("cpu"))
+    sampled = runner.PackedCase(*tensors, ring_tangents=tangents).sample(*args)
+    torch.testing.assert_close(sampled.x, plain.x, rtol=0, atol=0)
+    assert sampled.pos[0, sampled.ring.indices, 0].tolist() == [2.0]
+    prediction = torch.tensor([[[2.0, 3.0, 9.0, 10.0]] * 6], requires_grad=True)
+    loss = runner.tangential_loss(prediction, sampled, torch.tensor([4.0, 5.0, 4.0]))
+    assert loss.item() == pytest.approx(((2 * 4 * 0.6 + 3 * 5 * 0.8) / 4) ** 2)
+    loss.backward()
+    assert torch.count_nonzero(prediction.grad) == 2
+    empty = runner.PackedCase(*tensors, ring_tangents=np.zeros_like(tangents)).sample(
+        0, 6, np.random.default_rng(12), torch.device("cpu")
+    )
+    assert runner.tangential_loss(prediction, empty, torch.ones(3)).item() == 0
+
+
+@pytest.mark.parametrize("export_epoch", [None, 2])
 def test_resume_matches_uninterrupted_training_and_preserves_prior_attempt(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, export_epoch
 ):
     rng = np.random.default_rng(5)
     raw_cases = [
@@ -59,6 +113,7 @@ def test_resume_matches_uninterrupted_training_and_preserves_prior_attempt(
             "train_stage_sha256": "test-train",
             "validation_stage_sha256": "val",
         },
+        "export_epoch": export_epoch,
     }
     uninterrupted = tmp_path / "full"
     runner.train_original(cfg, cases[:3], cases[3:], out=uninterrupted, **kwargs)
@@ -97,6 +152,12 @@ def test_resume_matches_uninterrupted_training_and_preserves_prior_attempt(
     torch.testing.assert_close(
         full_state["model"], resumed_state["model"], rtol=0, atol=0
     )
+    if export_epoch is not None:
+        fixed = torch.load(resumed / "fixed-epoch.pt", weights_only=True)["model"]
+        expected = torch.load(checkpoint, weights_only=True)["model"]
+        torch.testing.assert_close(fixed, expected, rtol=0, atol=0)
+    else:
+        assert not (resumed / "fixed-epoch.pt").exists()
 
     def metrics(path):
         rows = (path / "metrics.jsonl").read_text().splitlines()
