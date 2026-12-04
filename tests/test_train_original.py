@@ -82,6 +82,37 @@ def test_ring_loss_uses_the_same_native_sample_and_only_tangential_errors():
     assert runner.tangential_loss(prediction, empty, torch.ones(3)).item() == 0
 
 
+def test_drag_gate_uses_strict_shear_and_the_registered_tie_break():
+    evaluation = pytest.importorskip("airfoil_surrogate.eval.drag_ablation")
+    base = dict(zip(evaluation.METRICS, (1.0, 2.0, 3.0, 4.0), strict=True))
+    row = {
+        "case": "fixture",
+        "reynolds": 4e6,
+        "aoa_deg": 4.0,
+        "first_ring_spacing": 2e-6,
+        "baseline": base,
+        "distance": base | {"cd_viscous_mae": 0.8, "wall_shear_rmse": 1.99},
+        "tangential": base | {"cd_viscous_mae": 0.7999999},
+    }
+    assert evaluation.selection([row])["winner"] == "distance"
+    row["tangential"] |= {"wall_shear_rmse": 1.99, "cl_mae": 2.99}
+    assert evaluation.selection([row])["winner"] == "tangential"
+    row["tangential"]["cl_mae"] = 3.0
+    assert evaluation.selection([row])["winner"] == "distance"
+    row["distance"]["velocity_mse"] = 4.41
+    row["tangential"]["wall_shear_rmse"] = 2.0
+    assert evaluation.selection([row])["winner"] is None
+
+
+def test_no_qualifier_stops_heldout_before_access(monkeypatch):
+    from types import SimpleNamespace
+
+    heldout = pytest.importorskip("airfoil_surrogate.eval.drag_heldout")
+    monkeypatch.setattr(heldout, "verified_decision", lambda _: {"winner": None})
+    with pytest.raises(ValueError, match="no validation-qualified arm"):
+        heldout.evaluate(SimpleNamespace(validation=None))
+
+
 @pytest.mark.parametrize("export_epoch", [None, 2])
 def test_resume_matches_uninterrupted_training_and_preserves_prior_attempt(
     tmp_path, monkeypatch, export_epoch

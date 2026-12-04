@@ -1,4 +1,10 @@
-# Last session (2026-12-01)
+# Last session (2026-12-04)
+
+The user approved both opt-in drag ablations and the automatic single held-out evaluation if an arm qualifies. [Accepted decision](docs/decisions/2026-12-01-viscous-drag-phase-2.md) at `ae5c444`. The training and qualification implementation is committed at `cd9fadc`. Qualification job `961084`, exp run `20261204T102313Z-6a74`, is queued for a full A100 on Eureka2. Its archive is `checkout-cd9fadc` under the original study scratch root. No Phase 2 training or held-out evaluation has started.
+
+The [campaign protocol](docs/methodology/drag-ablation-campaign.md) covers the checked training reservations, fixed epoch-390 exports, validation qualification and independent held-out verification. The local controller records scheduler receipts and accounting under `outputs/2026-12-04-original-viscous-drag-ablations/control/`, with progress in the sibling `controller.log`. Keep the held-out job dependent on successful validation selection.
+
+## Viscous drag diagnosis closeout (2026-12-01)
 
 The [viscous drag diagnosis](docs/methodology/original-drag-diagnostic.md) is complete on branch `viscous-drag-diagnosis`, based on `prototype-evaluation` at `f4b2d1d`. Slurm job `951085` ran the archive of `f2bc0ef` and is closed in [exp run 20261201T132635Z-cba4](experiments/2026-12-01-original-viscous-drag-diagnostic/runs/20261201T132635Z-cba4/run.json). The run used the approved epoch-390 checkpoint and training-only normaliser, 20 Re/AoA-stratified training cases, all 80 validation cases and ten validation meshes for slice inspection. It charged 505 A100-seconds and 1,010 CPU-core-seconds. No diagnostic jobs remain in flight.
 

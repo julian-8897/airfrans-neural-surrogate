@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "2026-12-04-original-viscous-drag-ablations",
   "title": "Original-mesh viscous-drag ablations and gated transfer",
-  "status": "registered",
+  "status": "running",
   "created": "2026-12-04T10:22:29+00:00",
   "question": "Can rescaled distance input or first-ring tangential supervision reduce viscous drag error while preserving lift and velocity accuracy?",
   "hypothesis": "Each independent intervention can reduce the wall-adjacent velocity error identified in the frozen baseline.",
