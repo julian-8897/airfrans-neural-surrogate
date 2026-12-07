@@ -2,10 +2,10 @@
   "schema": 1,
   "run_id": "20261204T102313Z-6a74",
   "experiment": "2026-12-04-original-viscous-drag-ablations",
-  "status": "running",
+  "status": "succeeded",
   "backend": {
     "kind": "slurm",
-    "job_id": null
+    "job_id": "961084"
   },
   "command": [
     "sbatch",
@@ -19,9 +19,9 @@
   ],
   "cwd": ".",
   "started": "2026-12-04T10:23:13+00:00",
-  "ended": null,
-  "duration_s": null,
-  "exit_code": null,
+  "ended": "2026-12-04T11:34:57+00:00",
+  "duration_s": 4304.895,
+  "exit_code": 0,
   "git": {
     "commit": "cd9fadcbdc61ecb55b883220eb4efd3beda33bfa",
     "branch": "viscous-drag-diagnosis",
@@ -58,6 +58,15 @@
     "slurm_job_id": null
   },
   "output_dir": "outputs/2026-12-04-original-viscous-drag-ablations/20261204T102313Z-6a74",
-  "metrics": null,
-  "note": "Qualification only. Reserve 1800 A100-seconds; no model selection or held-out access."
+  "metrics": {
+    "fits_reservations": true,
+    "tangential_overhead_fraction": 0.010931658345076478,
+    "baseline_seconds_per_step": 0.17786459693685175,
+    "distance_seconds_per_step": 0.17780112768523396,
+    "tangential_seconds_per_step": 0.17980895194225013,
+    "distance_projected_seconds": 51552.59739019709,
+    "tangential_projected_seconds": 52134.756552513936,
+    "allocated_a100_seconds": 306
+  },
+  "note": "Qualification only. Reserve 1800 A100-seconds; no model selection or held-out access.\nqualification. Slurm COMPLETED 0:0. "
 }

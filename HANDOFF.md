@@ -1,8 +1,22 @@
-# Last session (2026-12-04)
+# Last session (2026-12-07)
 
-The user approved both opt-in drag ablations and the automatic single held-out evaluation if an arm qualifies. [Accepted decision](docs/decisions/2026-12-01-viscous-drag-phase-2.md) at `ae5c444`. The training and qualification implementation is committed at `cd9fadc`. Qualification job `961084`, exp run `20261204T102313Z-6a74`, is queued for a full A100 on Eureka2. Its archive is `checkout-cd9fadc` under the original study scratch root. No Phase 2 training or held-out evaluation has started.
+Closed out and committed the reconciled Phase 2 viscous-drag ablations and gated Phase 3 held-out evaluation ([experiment record](experiments/2026-12-04-original-viscous-drag-ablations/experiment.json), [campaign report](docs/methodology/drag-ablation-campaign.md#verified-results-2026-12-05)) on branch `viscous-drag-diagnosis`. No cluster jobs or local controllers remain in flight.
 
-The [campaign protocol](docs/methodology/drag-ablation-campaign.md) covers the checked training reservations, fixed epoch-390 exports, validation qualification and independent held-out verification. The local controller records scheduler receipts and accounting under `outputs/2026-12-04-original-viscous-drag-ablations/control/`, with progress in the sibling `controller.log`. Keep the held-out job dependent on successful validation selection.
+## What ran and what it showed
+
+All five Slurm allocations finished on Eureka2 on 2026-12-04 and 2026-12-05 within the approved 33.5 A100-hour and 4 CPU-core-hour caps (zero new OpenFOAM runs): qualification `961084` (`20261204T102313Z-6a74`, 306 A100-s, fitted `sdf_d0 = 2.10119 × 10⁻⁶`), distance arm `961265` (`20261204T113500Z-b4d3`, 51,470 A100-s), tangential arm `961266` (`20261204T113504Z-a35b`, 52,040 A100-s), 80-case validation gate `961267` (`20261204T113509Z-127b`, 349 A100-s), and 260-case held-out evaluation plus independent verification `961268` (`20261204T113513Z-0368`, 991 A100-s and 1,982 CPU-core-s). Total Phase 2 spend was 104,165 A100-s (28.93 A100-h); Phase 3 spend was 991 A100-s (0.28 A100-h) and 1,982 CPU-core-s (0.55 CPU-core-h).
+
+- **Validation selection (80 cases, epoch 390):** Distance encoding (`asinh(sdf / d0)`) passed all four thresholds and won selection: viscous CD MAE `0.06870 → 0.004904`, wall-shear RMSE `47.42 → 9.713 m²/s²`, CL MAE `0.02754 → 0.01882`, off-wall velocity MSE `7.324 → 2.828 m²/s²`. First-ring tangential loss reached lower viscous CD MAE (`0.0008707`) and wall-shear RMSE (`7.592 m²/s²`), but failed the CL MAE gate (`0.03554` vs threshold `0.03030`).
+- **Gated held-out evaluation (260 verified cases, `distance` winner):**
+  - Official test (200): total CD MAE `0.07531 → 0.00520`, viscous CD MAE `0.07025 → 0.00558` (mean bias `+0.07025 → −0.00543`), wall-shear RMSE `48.61 → 10.32 m²/s²`, CD Spearman ρ `0.5343 → 0.7256`, CL MAE `0.02468 → 0.02480`, CL Spearman ρ `0.9985 → 0.9988`.
+  - Matched NACA (30, Re = 4 × 10⁶, AoA = +4°): total CD MAE `0.06180 → 0.00687`, viscous CD MAE `0.05537 → 0.00684` (bias `−0.00684`), wall-shear RMSE `36.34 → 9.00 m²/s²`, CL MAE `0.01986 → 0.01786`, CD Spearman ρ `0.0905 → −0.0558`, CL Spearman ρ `0.9867 → 0.9640`.
+  - Matched UIUC (30, Re = 4 × 10⁶, AoA = +4°): total CD MAE `0.09880 → 0.01069`, viscous CD MAE `0.09528 → 0.00692` (bias `−0.00692`), wall-shear RMSE `111.48 → 12.05 m²/s²`, CL MAE `0.05576 → 0.05953`, CD Spearman ρ `0.0505 → −0.0674`, CL Spearman ρ `0.8768 → 0.8883`.
+- **Artefacts:** Winning epoch-390 checkpoint SHA-256 `c8734228ffdbdd54088db9a0d7222e2f3595563497a2950854b4250e721576f7` and normaliser SHA-256 `d6dd700eb239e4b50c63ac7823243c60fe079c6b4a0a09c3a072e2140b594168` are under `/parallel_scratch/jc02423/airfrans-original-20261120/checkout/outputs/2026-12-04-original-viscous-drag-ablations/`. Local controller receipts, accounting and report copies are in ignored `outputs/2026-12-04-original-viscous-drag-ablations/control/`.
+
+## Open decisions and next step
+
+- **Next scientific/engineering decision (needs plan-level approval and decision record before compute):** Choose between (a) running one single-seed check combining `asinh(sdf / d0)` with a lower-weight ring-1 tangential loss (~14.5 A100-h) to see if the residual `−0.0068` viscous bias and fixed-operating-point drag ranking improve before training an ensemble, or (b) locking in `asinh(sdf / d0)` as-is and training 4 additional seeds (~57 A100-h) to build a 5-seed ensemble for uncertainty calibration on the 60 matched cases and an uncertainty-guided closed-loop Q3 aerodynamic design study (plus an optional 10-case Spalart–Allmaras vs k-ω SST solver yardstick and FastAPI service).
+- Merge or branch cleanly from `viscous-drag-diagnosis` once the next study direction is agreed.
 
 ## Viscous drag diagnosis closeout (2026-12-01)
 
