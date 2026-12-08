@@ -1,7 +1,7 @@
 # Five-seed `asinh` distance-encoded Transolver ensemble and uncertainty calibration
 
 - Date: 2026-12-08
-- Status: **proposed** (awaiting user approval before submitting cluster jobs)
+- Status: **accepted** (approved 2026-12-08: reuse seed-0 `model.pt`, train seeds 1–4, 66.0 A100-h and 8 CPU-core-h cap; verify completed results with Codex and Claude)
 - PLAN.md items: Models, Evaluation harness, Compute budget (Stage A of Q2/Q3 uncertainty-guided design roadmap)
 
 ## Decision
@@ -24,7 +24,7 @@ The Phase 2/3 campaign showed that `asinh(sdf / d0)` reduces total drag MAE by 9
    - Reuse the pinned 720-case training stage (`9e868b6acee5a4c9a59bcbacb1d7ed6e6ef321ba670097ee71c78ff5c3a7aa6d`), 80-case validation stage (`58ea034429cdd3eebf50e900fe1bbf1aebd0d9c99ba37604c511300d43308881`), and training-only `asinh(sdf / d0)` normaliser (`d0 = 2.1011918544694263 × 10⁻⁶`, SHA-256 `d6dd700eb239e4b50c63ac7823243c60fe079c6b4a0a09c3a072e2140b594168`).
    - Identical Transolver architecture (`in_dim=7, out_dim=4, n_hidden=256, n_layers=8, n_head=8, mlp_ratio=2, slice_num=32, ref=8`), 398 epochs, Adam `lr = 1e-3`, OneCycleLR, 32,000 sampled nodes per step, atomic per-epoch `resume.pt`, and validation every 10 epochs plus epoch 398.
    - Each seed `s ∈ {1, 2, 3, 4}` sets independent weight initialisation and sampling via `OriginalTrainConfig(seed=s)` and exports its validation-selected `model.pt` and `selection.json`.
-   - Reuse seed 0's retained `model.pt` and `selection.json` from `20261204T113500Z-b4d3/result` on Eureka2 scratch (verified by SHA-256 against `selection.json` and `normaliser.json`).
+   - Reuse seed 0's retained `model.pt` (epoch 398, validation score `0.003347`, SHA-256 `784e59d48a6e1e1241863b196c4495ab4bba93880047dc978cdc647ef64a75d7`) and `selection.json` from `20261204T113500Z-b4d3/result` on Eureka2 scratch (verified by SHA-256 against `selection.json` and `normaliser.json`).
 
 2. **Ensemble aggregation and validation-only calibration (80 cases):**
    - Run full-mesh, no-slip-clamped inference for all five frozen `model.pt` checkpoints on the 80 validation meshes.

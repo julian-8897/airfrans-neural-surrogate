@@ -21,7 +21,7 @@ Each **[agree]** item in [PLAN.md](../../PLAN.md) is settled here, with the user
 | Final UIUC timeout recovery | Compute budget | approved one 50-minute retry and 725 cumulative CPU-core-hours | [2026-11-24](2026-11-24-final-uiuc-recovery.md) |
 | Original-mesh viscous-drag diagnostic | Evaluation harness and Compute budget | approved development-only diagnosis, up to 0.5 A100-hours and 4 CPU-core-hours | [2026-12-01](2026-12-01-original-drag-diagnostic.md) |
 | Phase 2 viscous-drag ablations and gated Phase 3 evaluation | Models, Evaluation harness and Compute budget | accepted (2026-12-04): 2 decoupled arms + auto single-shot Phase 3 if qualified, 33.5 A100-h cap | [2026-12-01](2026-12-01-viscous-drag-phase-2.md) |
-| Five-seed `asinh` ensemble and uncertainty calibration (Stage A) | Models, Evaluation harness and Compute budget | proposed (2026-12-08): reuse seed 0 + train seeds 1–4, 66 A100-h and 8 CPU-core-h cap | [2026-12-08](2026-12-08-distance-ensemble.md) |
+| Five-seed `asinh` ensemble and uncertainty calibration (Stage A) | Models, Evaluation harness and Compute budget | accepted (2026-12-08): reuse seed 0 + train seeds 1–4, 66 A100-h and 8 CPU-core-h cap | [2026-12-08](2026-12-08-distance-ensemble.md) |
 
 ## Template
 

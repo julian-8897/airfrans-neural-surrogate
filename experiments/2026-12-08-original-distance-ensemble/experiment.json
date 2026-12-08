@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "2026-12-08-original-distance-ensemble",
+  "title": "original distance ensemble",
+  "status": "registered",
+  "created": "2026-12-08T02:34:50+00:00",
+  "question": "Does a five-seed asinh(sdf/d0) Transolver ensemble improve accuracy and produce calibrated uncertainty that detects out-of-family UIUC airfoils and high-error drag cases?",
+  "hypothesis": "Five independent seeds yield lower variance, calibrated force uncertainty intervals after validation scaling, and higher ensemble spread on out-of-family UIUC profiles than on unseen NACA controls.",
+  "protocol": "Accepted 2026-12-08 decision docs/decisions/2026-12-08-distance-ensemble.md. Reuse verified seed-0 model.pt (20261204T113500Z-b4d3) and train seeds 1-4 for 398 epochs on original 720/80 stages with the qualified asinh normaliser; fit calibration and P90/P95 thresholds on 80 validation meshes only, then run one frozen held-out 260-case evaluation and independent CPU verification.",
+  "decision_rule": "Report 5-seed mean +/- std, ensemble-mean accuracy, paired delta vs seed 0, validation-calibrated coverage, risk-coverage MAE and UIUC-vs-NACA OOD AUROC after independent digest and metric verification.",
+  "budget": "66.0 A100-hours and 8 CPU-core-hours (4x16h training + 45m val + 75m held-out + 60m CPU verify), zero new OpenFOAM runs.",
+  "linear": [],
+  "parent": "2026-12-04-original-viscous-drag-ablations",
+  "tags": [],
+  "verdict": null
+}
