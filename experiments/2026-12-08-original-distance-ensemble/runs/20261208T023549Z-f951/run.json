@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "run_id": "20261208T023549Z-f951",
+  "experiment": "2026-12-08-original-distance-ensemble",
+  "status": "succeeded",
+  "backend": {
+    "kind": "slurm",
+    "job_id": "976474"
+  },
+  "command": [
+    "sbatch",
+    "--parsable",
+    "--time=960",
+    "--chdir=/parallel_scratch/jc02423/airfrans-original-20261120/checkout-c228a89",
+    "--job-name=airfrans-ens-seed3",
+    "--export=ALL",
+    "/parallel_scratch/jc02423/airfrans-original-20261120/checkout-c228a89/configs/ensemble-train-a100.sbatch",
+    "/parallel_scratch/jc02423/airfrans-original-20261120/checkout/outputs/2026-11-20-original-mesh-transfer/20261120T235218Z-abba/train",
+    "/parallel_scratch/jc02423/airfrans-original-20261120/checkout/outputs/2026-11-20-original-mesh-transfer/20261120T235218Z-abba/validation",
+    "/parallel_scratch/jc02423/airfrans-original-20261120/checkout/outputs/2026-12-04-original-viscous-drag-ablations/20261204T113500Z-b4d3/result/normaliser.json",
+    "--seed",
+    "3"
+  ],
+  "cwd": ".",
+  "started": "2026-12-08T02:35:49+00:00",
+  "ended": "2026-12-10T14:04:13+00:00",
+  "duration_s": 214104.966,
+  "exit_code": 0,
+  "git": {
+    "commit": "c228a892c7772b38ff410897924ea6af6abefb29",
+    "branch": "distance-ensemble",
+    "dirty": false,
+    "diff_sha256": null,
+    "untracked": []
+  },
+  "config": {
+    "path": "configs/ensemble-train-a100.sbatch",
+    "sha256": "26495d8b14e4d49f71b023ba2c2f8eba2cfe8b096d2c2d0d20c111169e8bdce6",
+    "copy": "experiments/2026-12-08-original-distance-ensemble/runs/20261208T023549Z-f951/config.sbatch"
+  },
+  "seeds": [
+    3
+  ],
+  "data": [],
+  "env": {
+    "host": "Mac",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "exp_python": "3.13.11",
+    "uv_lock_sha256": "b4e849c34a82ac4eaba4f3c1c8a7f33cfedf5637b5e751c86d8e4cdae5b005bb",
+    "gpus": [],
+    "slurm_job_id": null
+  },
+  "output_dir": "outputs/2026-12-08-original-distance-ensemble/20261208T023549Z-f951",
+  "metrics": {
+    "seed": 3,
+    "epoch": 390,
+    "validation_score": 0.006689148904115427,
+    "checkpoint_sha256": "2db427ef8846e2c19ccbb0f884bd4a330dbb5cd358688908def705c609f7c4b2",
+    "normaliser_sha256": "d6dd700eb239e4b50c63ac7823243c60fe079c6b4a0a09c3a072e2140b594168",
+    "metrics_sha256": "8f9b54da28a5e08f2899e92651aeeb03e646d088c1dfb77df4c72265223eefa4",
+    "epochs": 398,
+    "allocated_a100_seconds": 51763,
+    "allocated_cpu_core_seconds": 103526
+  },
+  "note": "seed_3; dependency none\nseed_3. Slurm COMPLETED 0:0. "
+}

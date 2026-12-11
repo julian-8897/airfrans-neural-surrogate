@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "2026-12-08-original-distance-ensemble",
   "title": "original distance ensemble",
-  "status": "registered",
+  "status": "complete",
   "created": "2026-12-08T02:34:50+00:00",
   "question": "Does a five-seed asinh(sdf/d0) Transolver ensemble improve accuracy and produce calibrated uncertainty that detects out-of-family UIUC airfoils and high-error drag cases?",
   "hypothesis": "Five independent seeds yield lower variance, calibrated force uncertainty intervals after validation scaling, and higher ensemble spread on out-of-family UIUC profiles than on unseen NACA controls.",
@@ -12,5 +12,9 @@
   "linear": [],
   "parent": "2026-12-04-original-viscous-drag-ablations",
   "tags": [],
-  "verdict": null
+  "verdict": {
+    "status": "complete",
+    "text": "Completed 5-seed asinh ensemble (verified 260 held-out cases). Official ensemble CL MAE 0.02566, CD MAE 0.01326 (rho 0.2664); UIUC vs NACA AUROC CL 0.784, CD 0.754.",
+    "date": "2026-12-11T09:33:00+00:00"
+  }
 }

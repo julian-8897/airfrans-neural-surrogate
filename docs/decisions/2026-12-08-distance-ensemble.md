@@ -51,3 +51,7 @@ The Phase 2/3 campaign showed that `asinh(sdf / d0)` reduces total drag MAE by 9
 
 - Any seed failing with non-finite loss or diverging substantially in validation score (stop and inspect before held-out evaluation).
 - If Stage A shows that ensemble `σ` does not correlate with error or separate UIUC from NACA, revisit uncertainty representation (e.g. local wall-layer spread or feature-space distance) in the Stage B Q3 design-loop decision record before spending OpenFOAM verification budget.
+
+## Deviation recorded 2026-12-11
+
+The stop-and-inspect rule above was not applied. `scripts/run_ensemble_campaign.py` submitted the held-out job with `afterok` on validation, so held-out evaluation ran as soon as validation finished (13:01 UTC, 2026-12-10). Seeds 1–4 diverged substantially from seed 0 in validation score (`0.00664`, `0.00633`, `0.00669`, `0.00791` against `0.00335`), which should have triggered an inspection before the 260 held-out cases were opened. No held-out data entered training, checkpoint selection or calibration: the validation freeze was written before the held-out job started, and independent Codex and Claude audits confirmed it. The held-out cohorts have nevertheless been consumed by an ensemble that the protocol would have paused, and any follow-up that changes training in response to these results must be selected on validation only.

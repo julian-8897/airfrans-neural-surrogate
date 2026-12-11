@@ -1,8 +1,46 @@
-# Last session (2026-12-07)
+# Last session (2026-12-11)
 
-Closed out and committed the reconciled Phase 2 viscous-drag ablations and gated Phase 3 held-out evaluation ([experiment record](experiments/2026-12-04-original-viscous-drag-ablations/experiment.json), [campaign report](docs/methodology/drag-ablation-campaign.md#verified-results-2026-12-05)) on branch `viscous-drag-diagnosis`. No cluster jobs or local controllers remain in flight.
+Stage A finished and is independently verified. All seven Slurm jobs completed `0:0` (58.20 A100-h of 66.0; 3.23 evaluation CPU-core-h of 8.0). The local controller crashed twice when the Surrey gateway reset a burst of SSH connections; `remote()` in `scripts/run_ensemble_campaign.py` now retries exit 255 with backoff, and the third close-out run closed all seven `exp` runs and wrote `outputs/2026-12-08-original-distance-ensemble/control/report/`. Codex and Claude Orca workers each recomputed every reported value from the per-case logs with no mismatches, and confirmed provenance, leakage and accounting (reports: scratchpad `verify-codex/report.md`, `verify-claude/REPORT.md`, not retained in the repo).
 
-## What ran and what it showed
+## What it showed
+
+- Seed 0 is an outlier. Seeds 1–4 have validation scores `0.0063–0.0079` against `0.00335`, and official CD MAE `0.0094–0.0218` against `0.0052`. Both audits found no procedural, config or environment difference. The ensemble's official CD MAE is `0.01326`, worse than seed 0 by `+0.0081 [0.0064, 0.0096]`; lift is unchanged.
+- Every seed underpredicts viscous drag; the ensemble predicts negative total CD on 99/200 official, 27/30 NACA and 29/30 UIUC cases.
+- Ensemble `σ` ranks drag errors well on the official split (error–σ ρ `0.75` CD, `0.93` viscous CD) and separates UIUC from NACA moderately (AUROC CL `0.78`, CD `0.75`, velocity field `0.92`). Calibrated coverage is reached by inflating `σ` over a one-signed bias, and the validation-frozen CD thresholds flag no matched cases.
+- Protocol deviation: the decision's stop-and-inspect rule for divergent seeds was not applied before held-out evaluation. Recorded in the [decision record](docs/decisions/2026-12-08-distance-ensemble.md#deviation-recorded-2026-12-11).
+
+## Next step and open decisions
+
+- Correct the seed-0 drag claims (`0.0052`, ρ `0.73`, "9–14×") in `AGENTS.md` and `docs/methodology/drag-ablation-campaign.md` to show the five-seed spread, and write a Stage A methodology note.
+- Agree a decision record on training stability (no gradient clipping today; loss spikes through the high-LR phase) before further GPU spend, selected on validation only. Optional ~6 A100-min check that seed 0 reproduces through `ensemble_train`.
+- Stage B design loop waits on the above.
+
+## Stage A launch (2026-12-08)
+
+Approved and launched Stage A of the five-seed `asinh(sdf / d0)` Transolver ensemble and uncertainty calibration campaign on branch `distance-ensemble` at archived commit `c228a89`. [Accepted decision](docs/decisions/2026-12-08-distance-ensemble.md), registered as `2026-12-08-original-distance-ensemble` (reusing verified seed-0 `model.pt` from `20261204T113500Z-b4d3`, SHA-256 `784e59d48a6e1e1241863b196c4495ab4bba93880047dc978cdc647ef64a75d7`). Local verification passed before submission (`93` pytest tests including synthetic 5-seed end-to-end training/validation/held-out/verify/report/tamper-rejection and budget checks, Ruff lint/format, pre-commit hooks, `exp validate`).
+
+### Jobs (all completed 2026-12-10)
+
+All seven dependent Slurm allocations were queued on Eureka2 from scratch archive `/parallel_scratch/jc02423/airfrans-original-20261120/checkout-c228a89` within the approved 66.0 A100-hour and 8 CPU-core-hour caps (zero new OpenFOAM runs):
+
+| Role | Slurm job | Experiment run | Wall limit / resources | Dependency |
+| --- | --- | --- | --- | --- |
+| `seed_1` | `976472` | `20261208T023526Z-fee1` | 16 h, 1× A100, 2 CPUs | none |
+| `seed_2` | `976473` | `20261208T023544Z-b426` | 16 h, 1× A100, 2 CPUs | none |
+| `seed_3` | `976474` | `20261208T023549Z-f951` | 16 h, 1× A100, 2 CPUs | none |
+| `seed_4` | `976475` | `20261208T023553Z-2198` | 16 h, 1× A100, 2 CPUs | none |
+| `validation` | `976476` | `20261208T023558Z-21bc` | 45 m, 1× A100, 2 CPUs | `afterok:976472:976473:976474:976475` |
+| `heldout` | `976477` | `20261208T023602Z-912f` | 75 m, 1× A100, 2 CPUs | `afterok:976476` |
+| `verify` | `976479` | `20261208T023628Z-6a8e` | 60 m, CPU-only (`shared`), 4 CPUs | `afterok:976477` |
+
+- **Local campaign controller (exited):** PID `89707` ran `scripts/run_ensemble_campaign.py`, polling `sacct` every 60 s and writing ledger/accounting/report to `outputs/2026-12-08-original-distance-ensemble/control/` and log to `outputs/2026-12-08-original-distance-ensemble/controller.log` (PID in `controller.pid`).
+- **Remote outputs:** `/parallel_scratch/jc02423/airfrans-original-20261120/checkout/outputs/2026-12-08-original-distance-ensemble/<run-id>/`.
+
+## Phase 2/3 viscous-drag ablation closeout (2026-12-07)
+
+Closed out and committed the reconciled Phase 2 viscous-drag ablations and gated Phase 3 held-out evaluation ([experiment record](experiments/2026-12-04-original-viscous-drag-ablations/experiment.json), [campaign report](docs/methodology/drag-ablation-campaign.md#verified-results-2026-12-05)) on branch `viscous-drag-diagnosis` at `54b3aa4`.
+
+### What ran and what it showed
 
 All five Slurm allocations finished on Eureka2 on 2026-12-04 and 2026-12-05 within the approved 33.5 A100-hour and 4 CPU-core-hour caps (zero new OpenFOAM runs): qualification `961084` (`20261204T102313Z-6a74`, 306 A100-s, fitted `sdf_d0 = 2.10119 × 10⁻⁶`), distance arm `961265` (`20261204T113500Z-b4d3`, 51,470 A100-s), tangential arm `961266` (`20261204T113504Z-a35b`, 52,040 A100-s), 80-case validation gate `961267` (`20261204T113509Z-127b`, 349 A100-s), and 260-case held-out evaluation plus independent verification `961268` (`20261204T113513Z-0368`, 991 A100-s and 1,982 CPU-core-s). Total Phase 2 spend was 104,165 A100-s (28.93 A100-h); Phase 3 spend was 991 A100-s (0.28 A100-h) and 1,982 CPU-core-s (0.55 CPU-core-h).
 

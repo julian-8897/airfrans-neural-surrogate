@@ -66,8 +66,15 @@ def command(*args) -> str:
     return subprocess.check_output([str(arg) for arg in args], text=True)
 
 
-def remote(*args) -> str:
-    return command(*SSH, shlex.join([str(arg) for arg in args]))
+def remote(*args, attempts: int = 6) -> str:
+    # The Surrey gateway resets bursts of new connections (ssh exit 255); back off.
+    for attempt in range(1, attempts + 1):
+        try:
+            return command(*SSH, shlex.join([str(arg) for arg in args]))
+        except subprocess.CalledProcessError as error:
+            if error.returncode != 255 or attempt == attempts:
+                raise
+            time.sleep(30 * attempt)
 
 
 def progress(message: str) -> None:
